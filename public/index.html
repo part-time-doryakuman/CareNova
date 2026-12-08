@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CareNova – Smart AI Healthcare Platform</title>
+<meta name="description" content="CareNova helps you check symptoms, find nearby doctors and hospitals on a live map, track health vitals, and book appointments in seconds.">
+<meta name="theme-color" content="#0a7c86">
+<meta property="og:title" content="CareNova – Smart AI Healthcare Platform">
+<meta property="og:description" content="Symptom checker, nearby doctors and hospitals on a live map, health tracker, and instant appointment booking.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230a7c86'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+
+<!-- Leaflet map CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+<!-- CareNova stylesheet -->
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- TOAST -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- AUTH / PROFILE DIALOG -->
+<dialog class="modal" id="loginModal" aria-labelledby="loginTitle">
+  <div class="modal-content">
+    <button type="button" class="modal-close" id="loginClose" aria-label="Close account modal">&times;</button>
+    <h2 id="loginTitle">Welcome to CareNova</h2>
+    <p class="modal-sub" id="loginSub">Sign in or create an account to sync appointments, vitals, and reminders.</p>
+
+    <!-- Logged-out auth tabs -->
+    <div id="authSection">
+      <div class="auth-tabs" role="tablist" aria-label="Account mode">
+        <button type="button" class="auth-tab active" id="tabLogin" role="tab" aria-selected="true">Log in</button>
+        <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false">Create account</button>
+      </div>
+
+      <form id="loginForm" class="auth-form" novalidate>
+        <div class="field">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+          <p class="field-error" id="loginEmail-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Enter your password" required>
+          <p class="field-error" id="loginPassword-error" role="alert"></p>
+        </div>
+        <p class="form-banner-error" id="loginBannerError" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmit">Log in</button>
+        <button type="button" class="btn btn-outline btn-block btn-sm" id="demoLoginBtn">Use Demo Patient (Aarav Sharma)</button>
+      </form>
+
+      <form id="registerForm" class="auth-form" hidden novalidate>
+        <div class="field">
+          <label for="regName">Full name</label>
+          <input type="text" id="regName" autocomplete="name" placeholder="e.g. Aarav Sharma" required>
+          <p class="field-error" id="regName-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="regEmail">Email</label>
+          <input type="email" id="regEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+          <p class="field-error" id="regEmail-error" role="alert"></p>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="regPhone">Phone</label>
+            <input type="tel" id="regPhone" autocomplete="tel" inputmode="tel" placeholder="10-digit mobile" required>
+            <p class="field-error" id="regPhone-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="regBloodGroup">Blood group</label>
+            <select id="regBloodGroup">
+              <option value="">Optional</option>
+              <option value="A+">A+</option><option value="A-">A-</option>
+              <option value="B+">B+</option><option value="B-">B-</option>
+              <option value="O+">O+</option><option value="O-">O-</option>
+              <option value="AB+">AB+</option><option value="AB-">AB-</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="regPassword">Create password (min 6 chars)</label>
+          <input type="password" id="regPassword" autocomplete="new-password" placeholder="At least 6 characters" required>
+          <p class="field-error" id="regPassword-error" role="alert"></p>
+        </div>
+        <p class="form-banner-error" id="registerBannerError" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block" id="registerSubmit">Create CareNova account</button>
+      </form>
+    </div>
+
+    <!-- Logged-in profile form -->
+    <form id="profileForm" class="auth-form" hidden novalidate>
+      <div class="field">
+        <label for="profName">Full name</label>
+        <input type="text" id="profName" required>
+        <p class="field-error" id="profName-error" role="alert"></p>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="profPhone">Phone number</label>
+          <input type="tel" id="profPhone" required>
+          <p class="field-error" id="profPhone-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="profAge">Age</label>
+          <input type="number" id="profAge" min="1" max="120" placeholder="Years">
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="profBloodGroup">Blood group</label>
+          <select id="profBloodGroup">
+            <option value="">Not set</option>
+            <option value="A+">A+</option><option value="A-">A-</option>
+            <option value="B+">B+</option><option value="B-">B-</option>
+            <option value="O+">O+</option><option value="O-">O-</option>
+            <option value="AB+">AB+</option><option value="AB-">AB-</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="profEmergency">Emergency contact</label>
+          <input type="tel" id="profEmergency" placeholder="Family phone">
+        </div>
+      </div>
+      <div class="field">
+        <label for="profAllergies">Known allergies</label>
+        <input type="text" id="profAllergies" placeholder="e.g. Penicillin, dust">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save profile</button>
+      <button type="button" class="btn btn-ghost btn-block" id="logoutBtn">Log out</button>
+    </form>
+  </div>
+</dialog>
+
+<!-- DOCTOR DETAILS & REVIEWS MODAL -->
+<dialog class="modal modal-wide" id="doctorModal" aria-labelledby="doctorModalTitle">
+  <div class="modal-content">
+    <button type="button" class="modal-close" id="doctorModalClose" aria-label="Close doctor profile">&times;</button>
+    <div id="doctorModalBody"></div>
+  </div>
+</dialog>
+
+<!-- APPOINTMENT PASS / RESCHEDULE MODAL -->
+<dialog class="modal" id="apptModal" aria-labelledby="apptModalTitle">
+  <div class="modal-content">
+    <button type="button" class="modal-close" id="apptModalClose" aria-label="Close appointment dialog">&times;</button>
+    <div id="apptModalBody"></div>
+  </div>
+</dialog>
+
+<!-- EMERGENCY SOS MODAL -->
+<dialog class="modal modal-wide" id="sosModal" aria-labelledby="sosModalTitle">
+  <div class="modal-content">
+    <button type="button" class="modal-close" id="sosModalClose" aria-label="Close emergency modal">&times;</button>
+    <h2 id="sosModalTitle">Emergency SOS &amp; Nearest ER</h2>
+    <p class="modal-sub">For life-threatening emergencies, call national emergency services immediately.</p>
+
+    <div class="sos-hotlines">
+      <a class="sos-call-btn" href="tel:112"><strong>112</strong><span>National Emergency</span></a>
+      <a class="sos-call-btn" href="tel:108"><strong>108</strong><span>Ambulance Dispatch</span></a>
+      <a class="sos-call-btn" href="tel:102"><strong>102</strong><span>Medical Helpline</span></a>
+    </div>
+
+    <div class="sos-aid-grid">
+      <div class="sos-aid-card">
+        <h4>Chest Pain</h4>
+        <p>Keep the person seated and calm, loosen tight clothes, do not let them walk or drive.</p>
+      </div>
+      <div class="sos-aid-card">
+        <h4>Unconscious / Not Breathing</h4>
+        <p>Call 108/112 on speaker, start firm center-chest compressions (100–120/min).</p>
+      </div>
+      <div class="sos-aid-card">
+        <h4>Severe Bleeding</h4>
+        <p>Apply continuous direct pressure using clean cloth and elevate if safe.</p>
+      </div>
+    </div>
+
+    <form id="sosForm" class="sos-form" novalidate>
+      <h3>Request Nearest Hospital Callback</h3>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="sosName">Patient / Caller name</label>
+          <input type="text" id="sosName" placeholder="Full name" required>
+        </div>
+        <div class="field">
+          <label for="sosPhone">Callback phone</label>
+          <input type="tel" id="sosPhone" placeholder="10-digit mobile" required>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="sosType">Emergency type</label>
+          <select id="sosType">
+            <option value="Cardiac / Chest Pain">Cardiac / Chest Pain</option>
+            <option value="Accident / Trauma">Accident / Trauma</option>
+            <option value="Breathing Difficulty">Breathing Difficulty</option>
+            <option value="High Fever / Seizure">High Fever / Seizure</option>
+            <option value="Other Urgent Care">Other Urgent Care</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sosLocation">Current area / landmark</label>
+          <input type="text" id="sosLocation" placeholder="e.g. Malviya Nagar, Jaipur" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="sosNotes">Additional notes (optional)</label>
+        <input type="text" id="sosNotes" placeholder="Symptoms, consciousness, ambulance needed">
+      </div>
+      <button type="submit" class="btn btn-danger btn-block">Find Nearest ER &amp; Request Callback</button>
+      <div id="sosResult" class="booking-message" aria-live="polite"></div>
+    </form>
+  </div>
+</dialog>
+
+<!-- HEADER -->
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="#home" aria-label="CareNova home">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      <span class="brand-name">CareNova</span>
+    </a>
+
+    <nav class="primary-nav" id="primaryNav" aria-label="Primary">
+      <ul>
+        <li><a href="#home">Home</a></li>
+        <li><a href="#symptoms">Symptoms</a></li>
+        <li><a href="#nearby-doctors">Doctors</a></li>
+        <li><a href="#nearby-hospitals">Hospitals</a></li>
+        <li><a href="#appointment">Appointments</a></li>
+        <li><a href="#toolkit">Health Hub</a></li>
+        <li><a href="#about">About</a></li>
+      </ul>
+    </nav>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-sos btn-sm" id="sosBtn" aria-label="Open Emergency SOS">SOS</button>
+      <button type="button" class="btn btn-primary btn-sm login-btn" id="loginBtn">Login</button>
+      <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- HERO -->
+<section class="hero" id="home">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Full-stack healthcare · Jaipur</p>
+      <h1>Smart AI Healthcare <span class="accent">Platform</span></h1>
+      <p class="lead">Analyze symptoms with intelligent triage, discover doctors and 24x7 hospitals on a live map, track health vitals, and book verified time slots in seconds.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#nearby-doctors">Find nearby doctors</a>
+        <a class="btn btn-outline" href="#symptoms">Check symptoms</a>
+      </div>
+      <dl class="hero-stats">
+        <div><dt>Doctors listed</dt><dd id="statDoctors">–</dd></div>
+        <div><dt>Hospitals listed</dt><dd id="statHospitals">–</dd></div>
+        <div><dt>Specialties</dt><dd id="statSpecialties">–</dd></div>
+      </dl>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="art-panel">
+        <svg class="art-pulse" viewBox="0 0 400 140" preserveAspectRatio="none">
+          <path d="M0 78 H110 L132 78 L150 28 L178 124 L200 62 L214 78 H400" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="art-cross">
+          <svg viewBox="0 0 32 32" width="64" height="64"><path d="M13 5h6v8h8v6h-8v8h-6v-8H5v-6h8z" fill="currentColor"/></svg>
+        </div>
+        <div class="art-chip chip-a"><span class="dot"></span> AI triage engine</div>
+        <div class="art-chip chip-b"><span class="dot dot-red"></span> Live hospital map</div>
+        <div class="art-chip chip-c"><span class="dot dot-amber"></span> Live slot booking</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="container">
+    <header class="section-head center">
+      <h2>Everything you need, in one place</h2>
+      <p>Backed by a live Node.js &amp; SQLite healthcare backend.</p>
+    </header>
+    <div class="feature-grid">
+      <article class="card feature">
+        <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h4l2-6 4 12 2-6h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <h3>Smart Symptom Triage</h3>
+        <p>Supports English &amp; Hinglish inputs, duration checks, red-flag alerts, and recommended lab tests.</p>
+      </article>
+      <article class="card feature">
+        <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <h3>Doctors &amp; Reviews</h3>
+        <p>Compare fees, experience, video consult options, patient reviews, and distance on a live map.</p>
+      </article>
+      <article class="card feature">
+        <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <h3>Live Slot Booking</h3>
+        <p>Real-time slot availability prevents double bookings, with rescheduling and digital passes.</p>
+      </article>
+      <article class="card feature">
+        <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+        <h3>Vitals &amp; Med Tracker</h3>
+        <p>Calculate BMI, log blood pressure &amp; sugar trends, and track daily medicine reminders.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- SYMPTOM CHECKER -->
+<section class="section section-tint" id="symptoms">
+  <div class="container">
+    <header class="section-head">
+      <h2>AI Symptom Checker</h2>
+      <p>Describe symptoms in English or Hinglish (e.g. fever, sar dard, chest pain). This is guidance, not a diagnosis.</p>
+    </header>
+    <div class="symptom-grid">
+      <form class="card symptom-box" id="symptomForm" novalidate>
+        <div class="field">
+          <label for="symptomInput">Your symptoms</label>
+          <input type="text" id="symptomInput" autocomplete="off" placeholder="e.g. fever, cough, headache, pet dard">
+        </div>
+        <div class="chip-row" id="symptomChips" role="group" aria-label="Common symptoms">
+          <button type="button" class="chip" data-symptom="fever">Fever</button>
+          <button type="button" class="chip" data-symptom="cough">Cough</button>
+          <button type="button" class="chip" data-symptom="headache">Headache</button>
+          <button type="button" class="chip" data-symptom="skin rash">Skin rash</button>
+          <button type="button" class="chip" data-symptom="chest pain">Chest pain</button>
+          <button type="button" class="chip" data-symptom="breathless">Breathless</button>
+          <button type="button" class="chip" data-symptom="stomach pain">Stomach pain</button>
+          <button type="button" class="chip" data-symptom="joint pain">Joint pain</button>
+        </div>
+        <div class="form-row-2 full-w">
+          <div class="field">
+            <label for="symptomDuration">Duration (days)</label>
+            <input type="number" id="symptomDuration" min="1" max="365" placeholder="e.g. 2">
+          </div>
+          <div class="field">
+            <label for="symptomSeverity">Intensity</label>
+            <select id="symptomSeverity">
+              <option value="mild">Mild</option>
+              <option value="moderate" selected>Moderate</option>
+              <option value="severe">Severe</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="symptomSubmitBtn">Analyze symptoms</button>
+
+        <div class="history-panel" id="symptomHistoryBox" hidden>
+          <div class="history-head">
+            <h4>Recent checks</h4>
+          </div>
+          <ul class="history-list" id="symptomHistoryList"></ul>
+        </div>
+      </form>
+
+      <div class="card result-box" aria-live="polite">
+        <h3 class="result-title">Triage &amp; recommendation</h3>
+        <div id="result" class="result-body"><p class="muted">Enter symptoms to see possible causes, urgency level, suggested lab tests, and specialist matches.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- NEARBY DOCTORS -->
+<section class="section" id="nearby-doctors">
+  <div class="container">
+    <header class="section-head">
+      <h2>Nearby doctors &amp; clinics</h2>
+      <p>Verified Jaipur doctors with consultation fees, live map pins, reviews, and instant slot booking.</p>
+    </header>
+
+    <div class="map-controls">
+      <div class="controls-row">
+        <button type="button" class="btn btn-primary btn-sm" data-locate="doctor">Show near me</button>
+        <a class="btn btn-outline btn-sm" data-maps-search="doctor" href="https://www.google.com/maps/search/doctors+clinic+Jaipur/@26.9124,75.7873,13z" target="_blank" rel="noopener">More on Google Maps</a>
+        <div class="search-field">
+          <label class="sr-only" for="doctorSearch">Search doctors</label>
+          <input type="search" id="doctorSearch" placeholder="Search doctors, area, or specialty" autocomplete="off">
+        </div>
+        <select id="doctorSort" class="sort-select" aria-label="Sort doctors">
+          <option value="">Sort: Default</option>
+          <option value="rating">Highest Rated</option>
+          <option value="fee">Lowest Fee</option>
+          <option value="distance">Nearest First</option>
+        </select>
+      </div>
+      <div class="filter-tabs" id="doctorTabs" role="group" aria-label="Filter by specialty">
+        <button type="button" class="ftab active" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" class="ftab" data-filter="general" aria-pressed="false">General</button>
+        <button type="button" class="ftab" data-filter="cardiology" aria-pressed="false">Heart</button>
+        <button type="button" class="ftab" data-filter="skin" aria-pressed="false">Skin</button>
+        <button type="button" class="ftab" data-filter="neuro" aria-pressed="false">Neuro</button>
+        <button type="button" class="ftab" data-filter="ortho" aria-pressed="false">Ortho</button>
+        <button type="button" class="ftab ftab-toggle" id="videoFilterBtn" aria-pressed="false">Video Consult</button>
+      </div>
+    </div>
+
+    <div class="map-wrapper">
+      <div class="map-box">
+        <div id="doctorMap" class="map" role="region" aria-label="Map of nearby doctors"></div>
+        <p class="map-hint">Use two fingers to move the map on touch screens.</p>
+      </div>
+      <div class="places-list" id="doctorList" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- NEARBY HOSPITALS -->
+<section class="section section-tint" id="nearby-hospitals">
+  <div class="container">
+    <header class="section-head">
+      <h2>Nearby hospitals</h2>
+      <p>Leading Jaipur hospitals with ICU capacity, 24x7 emergency helplines, and turn-by-turn directions.</p>
+    </header>
+
+    <div class="map-controls">
+      <div class="controls-row">
+        <button type="button" class="btn btn-primary btn-sm" data-locate="hospital">Show near me</button>
+        <a class="btn btn-outline btn-sm" data-maps-search="hospital" href="https://www.google.com/maps/search/hospital+Jaipur/@26.9124,75.7873,13z" target="_blank" rel="noopener">More on Google Maps</a>
+        <div class="search-field">
+          <label class="sr-only" for="hospitalSearch">Search hospitals</label>
+          <input type="search" id="hospitalSearch" placeholder="Search hospitals, area, or department" autocomplete="off">
+        </div>
+        <button type="button" class="ftab ftab-toggle" id="ambulanceFilterBtn" aria-pressed="false">Ambulance Ready</button>
+      </div>
+    </div>
+
+    <div class="map-wrapper">
+      <div class="map-box">
+        <div id="hospitalMap" class="map" role="region" aria-label="Map of nearby hospitals"></div>
+        <p class="map-hint">Use two fingers to move the map on touch screens.</p>
+      </div>
+      <div class="places-list" id="hospitalList" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- APPOINTMENT -->
+<section class="section" id="appointment">
+  <div class="container">
+    <header class="section-head">
+      <h2>Book an appointment</h2>
+      <p>Select a doctor and date to view live open time slots in real time.</p>
+    </header>
+
+    <div class="booking-grid">
+      <form class="card booking-box" id="bookingForm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="patientName">Patient name</label>
+            <input type="text" id="patientName" autocomplete="name" placeholder="Full name">
+            <p class="field-error" id="patientName-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="patientPhone">Phone number</label>
+            <input type="tel" id="patientPhone" autocomplete="tel" inputmode="tel" placeholder="10-digit mobile number">
+            <p class="field-error" id="patientPhone-error" role="alert"></p>
+          </div>
+          <div class="field full">
+            <label for="doctorSelect">Doctor</label>
+            <select id="doctorSelect"><option value="">Select a doctor</option></select>
+            <p class="field-error" id="doctorSelect-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="appointmentDate">Date</label>
+            <input type="date" id="appointmentDate">
+            <p class="field-error" id="appointmentDate-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="visitTypeSelect">Consultation type</label>
+            <select id="visitTypeSelect">
+              <option value="in-person">In-Clinic Visit</option>
+              <option value="video">Video Consultation</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label for="appointmentTime">Time slot <span class="muted small" id="slotHint">(pick a live slot or enter time)</span></label>
+            <div class="slot-grid" id="slotPicker" aria-live="polite"></div>
+            <input type="time" id="appointmentTime">
+            <p class="field-error" id="appointmentTime-error" role="alert"></p>
+          </div>
+          <div class="field full">
+            <label for="appointmentReason">Reason / symptoms (optional)</label>
+            <input type="text" id="appointmentReason" maxlength="300" placeholder="e.g. Fever since 2 days, routine heart checkup">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="bookingSubmitBtn">Confirm appointment</button>
+        <div id="bookingMessage" class="booking-message" aria-live="polite"></div>
+      </form>
+
+      <aside class="card my-appointments" aria-labelledby="myApptTitle">
+        <div class="appt-header">
+          <h3 id="myApptTitle">Your appointments</h3>
+          <div class="appt-filter-pills" role="group" aria-label="Filter appointments">
+            <button type="button" class="mini-pill active" data-appt-filter="active">Upcoming</button>
+            <button type="button" class="mini-pill" data-appt-filter="all">All</button>
+          </div>
+        </div>
+        <ul id="appointmentList" class="appt-list"></ul>
+        <p class="muted small" id="apptNote">Synced with CareNova server.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- HEALTH HUB (VITALS & MEDICINE REMINDERS) -->
+<section class="section section-tint" id="toolkit">
+  <div class="container">
+    <header class="section-head">
+      <h2>Personal Health Hub</h2>
+      <p>Monitor BMI, blood pressure &amp; sugar readings, and keep track of your daily medicines.</p>
+    </header>
+
+    <div class="toolkit-grid">
+      <!-- BMI & VITALS -->
+      <div class="card">
+        <h3 class="card-h3">BMI &amp; Vitals Tracker</h3>
+        <form id="vitalsForm" class="toolkit-form" novalidate>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="vitalHeight">Height (cm)</label>
+              <input type="number" id="vitalHeight" min="40" max="260" step="0.5" placeholder="172">
+            </div>
+            <div class="field">
+              <label for="vitalWeight">Weight (kg)</label>
+              <input type="number" id="vitalWeight" min="2" max="350" step="0.1" placeholder="68.5">
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="vitalBpSys">BP Systolic (mmHg)</label>
+              <input type="number" id="vitalBpSys" min="50" max="280" placeholder="120">
+            </div>
+            <div class="field">
+              <label for="vitalBpDia">BP Diastolic (mmHg)</label>
+              <input type="number" id="vitalBpDia" min="30" max="180" placeholder="80">
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="vitalSugar">Blood Sugar (mg/dL)</label>
+              <input type="number" id="vitalSugar" min="20" max="700" placeholder="95">
+            </div>
+            <div class="field">
+              <label for="vitalTemp">Temperature (°F)</label>
+              <input type="number" id="vitalTemp" min="90" max="110" step="0.1" placeholder="98.6">
+            </div>
+          </div>
+          <div class="field">
+            <label for="vitalNotes">Note (optional)</label>
+            <input type="text" id="vitalNotes" maxlength="200" placeholder="e.g. Fasting morning reading">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Calculate &amp; Save Vitals</button>
+        </form>
+        <div id="vitalsLatest" class="vitals-latest"></div>
+        <ul id="vitalsHistoryList" class="vitals-list"></ul>
+      </div>
+
+      <!-- MEDICINE REMINDERS -->
+      <div class="card">
+        <div class="appt-header">
+          <h3 class="card-h3">Medicine &amp; Hydration Tracker</h3>
+          <span class="mini-counter" id="reminderProgress">0/0 done</span>
+        </div>
+        <form id="reminderForm" class="toolkit-form" novalidate>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="remName">Medicine / Habit</label>
+              <input type="text" id="remName" placeholder="e.g. Vitamin D3" required>
+            </div>
+            <div class="field">
+              <label for="remDosage">Dosage</label>
+              <input type="text" id="remDosage" placeholder="e.g. 1 tab / 250ml" required>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="remTime">Reminder time</label>
+              <input type="time" id="remTime" value="09:00" required>
+            </div>
+            <div class="field">
+              <label for="remFreq">Schedule</label>
+              <input type="text" id="remFreq" placeholder="Daily after meal" value="Daily">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Add Reminder</button>
+        </form>
+        <ul id="reminderList" class="reminder-list"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT & CONTACT -->
+<section class="section" id="about">
+  <div class="container about-grid">
+    <div class="about-copy">
+      <h2>About CareNova</h2>
+      <p>CareNova is a full-stack smart healthcare platform powered by Node.js and SQLite. Check your symptoms, explore nearby Jaipur doctors and hospitals on a live map, track your vitals, and book verified appointments.</p>
+      <ul class="check-list">
+        <li>Smart English &amp; Hinglish symptom guidance with red-flag triage</li>
+        <li>Live map of doctors &amp; 24x7 hospitals with verified patient reviews</li>
+        <li>Real-time slot checking, rescheduling, and digital booking passes</li>
+        <li>Persistent account sync for appointments, vitals, and medicines</li>
+      </ul>
+    </div>
+
+    <form class="card contact-card" id="contactForm" novalidate>
+      <h3>Need help or callback?</h3>
+      <p class="muted small">Send a message to our CareNova care desk.</p>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="contactName">Name</label>
+          <input type="text" id="contactName" placeholder="Your name" required>
+        </div>
+        <div class="field">
+          <label for="contactEmail">Email</label>
+          <input type="email" id="contactEmail" placeholder="you@example.com" required>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="contactPhone">Phone (optional)</label>
+          <input type="tel" id="contactPhone" placeholder="10-digit mobile">
+        </div>
+        <div class="field">
+          <label for="contactTopic">Topic</label>
+          <select id="contactTopic">
+            <option value="Appointment Help">Appointment Help</option>
+            <option value="Doctor Listing">Doctor / Clinic Listing</option>
+            <option value="Technical Feedback">Technical Feedback</option>
+            <option value="General Inquiry">General Inquiry</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="contactMessage">Message</label>
+        <textarea id="contactMessage" rows="3" placeholder="How can we help you?"></textarea>
+      </div>
+      <button type="submit" class="btn btn-outline btn-sm">Send message</button>
+      <div id="contactStatus" class="booking-message" aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <a class="brand brand-light" href="#home" aria-label="CareNova home">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#0a1f2c"/></svg>
+        <span class="brand-name">CareNova</span>
+      </a>
+      <p class="footer-tag">Smart healthcare platform &amp; live appointment backend.</p>
+    </div>
+    <div>
+      <h2 class="footer-h">In an emergency</h2>
+      <p class="footer-text">Call <a href="tel:112">112</a> (national emergency) or <a href="tel:108">108</a> (ambulance) right away.</p>
+    </div>
+    <div>
+      <h2 class="footer-h">Please note</h2>
+      <p class="footer-text">CareNova gives general guidance and is not a substitute for professional medical advice, diagnosis or treatment.</p>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>&copy; <span id="year">2026</span> CareNova. All rights reserved.</p>
+  </div>
+</footer>
+
+<!-- Leaflet map JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<!-- CareNova script -->
+<script src="/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "carenova",
+  "version": "2.0.0",
+  "description": "CareNova – Smart AI Healthcare Platform with Node.js & SQLite backend",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "test": "node --no-warnings --test tests/*.test.js",
+    "seed": "node --no-warnings src/db/seed.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "keywords": [
+    "healthcare",
+    "symptom-checker",
+    "appointments",
+    "nodejs",
+    "sqlite",
+    "leaflet"
+  ],
+  "license": "MIT"
+}
